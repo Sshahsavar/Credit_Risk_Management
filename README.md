@@ -12,22 +12,23 @@ The project builds the main parts of a bank stress test in Python:
 
 ## Main results
 
-The stress test starts from the 46,087 active loans in the sample in March 2019. With weights, they represent a balance of \$9,465 million. The test compares three hypothetical paths for US unemployment over 12 quarters: **+0** (unemployment stays at 3.8%), **+2** and **+5** percentage points. In each shocked path, unemployment rises for four quarters, stays at its peak for two quarters and returns to the starting level by quarter 12.
+The stress test starts from the 46,087 active loans in the sample in March 2019. With weights, they represent a balance of \$9,465 million. The test compares three hypothetical paths for US unemployment over 12 quarters: **+0** (unemployment stays at 3.9%), **+2** and **+5** percentage points. In each shocked path, unemployment rises for four quarters, stays at its peak for two quarters and returns to the starting level by quarter 12.
 
 | | +0 | +2 | +5 |
 |---|---|---|---|
-| Expected 36-month loss (\$ millions) | 953 | 981 | 993 |
-| Loss rate (% of balance) | 10.1 | 10.4 | 10.5 |
-| Lowest capital ratio over 3 years | 10.3% | 10.1% | 10.0% |
-| 99.9% loss, Gaussian copula (\$ millions) | 2,163 | 2,206 | 2,231 |
+| Expected 36-month loss (\$ millions) | 1,039 | 918 | 984 |
+| Loss rate (% of balance) | 11.0 | 9.7 | 10.4 |
+| Lowest capital ratio over 3 years | 10.3% | 11.4% | 10.8% |
+| 99.9% loss, Gaussian copula (\$ millions) | 2,256 | 2,075 | 2,182 |
 
 The main findings are:
 
-- **The portfolio loses about 10% of its balance in three years even without a shock.** This is the normal loss level of unsecured consumer loans with this risk mix.
-- **The scenarios add little.** The +5 scenario raises losses by only 4.3%, and capital stays above the 8% minimum.
-- **The small response is a model limitation, not evidence of resilience.** The loan data cover 2010 to 2018, a long expansion in which defaults rose while unemployment fell. The PD model therefore learned no link between unemployment and default. The whole stress increase comes through inflation and interest rates.
-- **Model choices matter much more than the scenario.** The choice of copula and correlation changes the 99.9% loss by \$1.1 to \$1.5 billion. The +5 scenario changes it by \$68 million.
-- **The capital buffer is thin against model error.** No unemployment shock up to +20 pp brings capital below 8%. A 33% increase in default probabilities, or a 46% increase in asset correlation, does.
+- **The portfolio loses about 11% of its balance in three years even without a shock.** This is the normal loss level of unsecured consumer loans with this risk mix.
+- **The macroeconomic scenarios are realistic.** In +5, output falls about 5% below potential, GDP shrinks by 3% over a year, inflation turns negative and the policy rate stays at its floor for seven quarters. The macroeconomic model forecast the 2008–2009 crisis well out of sample.
+- **The credit model turns the recession into lower losses.** The +2 scenario lowers losses by \$120 million and the +5 scenario by \$54 million, and capital is higher under stress than without it.
+- **This is a model limitation, not evidence of resilience.** The loan data cover 2010 to 2018. In that period defaults rose while unemployment fell and, in the later years, inflation rose. The PD model learned these trends. It links lower inflation and higher unemployment to *fewer* defaults, so a recession with falling inflation looks safer to it.
+- **Model choices matter much more than the scenario.** The choice of copula and correlation changes the 99.9% loss by \$1.1 to \$1.4 billion. The +5 scenario changes it by −\$74 million.
+- **The capital buffer is thin against model error.** No unemployment shock up to +20 pp brings capital below 8%. A 32% increase in default probabilities, or a 47% increase in asset correlation, does.
 - **The models perform well on what they were built for.** The PD model has a default AUC of 0.76 to 0.79 in every year, and the LGD model has a dollar bias of +0.3% on the test period. All 13 reproducibility checks in Part 4 pass.
 
 The main recommendation is to use the scenario results only with a management overlay on PD, to report the copula and correlation range with every result, and to redevelop the PD model when loan data that covers a recession is available.
@@ -79,8 +80,14 @@ Part 2 builds a monthly competing-risk model. Each month, an active loan either 
 
 Part 3 links the unemployment scenarios to losses and capital.
 
-- **Macroeconomic model.** A vector error correction model (VECM, statsmodels) with six quarterly variables: oil price growth, the unemployment gap, the output gap, core inflation, the fed funds rate and the 3-year Treasury yield. It is estimated on 1985–2008, because the zero-rate years after 2008 broke the model. The notebook tests stationarity (ADF and KPSS), cointegration (Johansen), residuals, Granger causality, impulse-response signs (Okun's law, Phillips curve, Taylor rule, IS curve, term structure) and the variance decomposition. It also backtests conditional forecasts from 2007Q4, 2010Q4, 2013Q4 and 2016Q1.
-- **Scenarios.** A conditional forecast sets unemployment to the scenario path and the oil price flat. The model then forecasts the other variables. Interest rates are floored at zero. State unemployment paths come from state sensitivities to national unemployment.
+- **Macroeconomic model.** A chain of four tested equations on quarterly data from 1985Q1 to 2019Q1, built and checked first in a separate notebook:
+  1. Okun's law turns the unemployment gap into the output gap (OLS with Newey–West standard errors; the two gaps are cointegrated).
+  2. A VAR links inflation to changes in the unemployment gap (the Phillips curve). There is no long-run relation in levels.
+  3. The Taylor (1993) rule sets the policy rate. It starts from the actual 2019Q1 rate and has a floor of 0.125%.
+  4. A cointegrated term structure links the 3-year Treasury to the policy rate.
+
+  The notebook tests stationarity (ADF and KPSS), cointegration (Johansen and Engle–Granger) and Granger causality, and checks the sign of every link. The chain is backtested out of sample from 2007Q4, 2010Q4, 2013Q4 and 2016Q1, with every equation re-estimated up to each starting point.
+- **Scenarios.** The unemployment path is fixed for 12 quarters, and the chain forecasts the other variables. State unemployment paths come from state sensitivities to national unemployment.
 - **Losses.** A monthly roll-forward over 36 months applies the Part 2 default and prepayment probabilities, the scheduled balance as EAD and the Part 1 LGD. A channel breakdown separates the effect of state unemployment from the effect of inflation and rates.
 - **Loss distribution.** Gaussian, Clayton and Gumbel copulas, with the Basel retail correlation and a stressed correlation of 0.16.
 - **Capital.** Basel II retail IRB risk-weighted assets. Starting capital is 10.5% of the year-1 RWA under +0, and the post-stress capital ratio is checked against the 8% minimum.
@@ -100,21 +107,15 @@ Part 4 reviews the four models as a model risk function would, following SR 11-7
 
 **Outputs:** the `model_management/` folder.
 
-### Supporting notebooks: choosing the macroeconomic model
+### Supporting notebook: building the macroeconomic model
 
-The first version of Part 3 used a VECM estimated on 1985–2019, and it failed the residual tests. Three test notebooks were used to find a better model:
-
-- [Macro_Model_Test.ipynb](Macro_Model_Test.ipynb): headline against core inflation, and gradient boosting against the VAR for forecasting the fed funds rate.
-- [Macro_Model_Test2.ipynb](Macro_Model_Test2.ipynb): versions with core inflation, a pre-2009 sample and a shadow rate.
-- [Macro_Model_Test3.ipynb](Macro_Model_Test3.ipynb): gradient boosting with oil and food prices for four target variables.
-
-The tests showed that the zero-rate years break the model, and that core inflation and oil prices help. Gradient boosting was not significantly better than the VECM or a no-change forecast for any variable. It was used only as evidence that the weak links in the VECM are a limit of the data. The final model is the VECM with core inflation and oil prices, estimated on 1985–2008.
+[macro_independent/Macro_Model_New.ipynb](macro_independent/Macro_Model_New.ipynb) builds the macroeconomic chain step by step, before it goes into Part 3. It tests each series and each link, and compares the backtest of the chain with an earlier six-variable VECM. The VECM had weak statistical support and two wrong signs, and it was dropped. The chain beats the VECM for the output gap, and every link has the expected sign.
 
 ## How to run
 
 1. Download the Lending Club file `accepted_2007_to_2018Q4.csv` and put it in a project folder on Google Drive.
 2. In Colab, create a secret named `credit_stress` that holds the path of this project folder. Each notebook mounts Drive and writes its outputs to `credit_risk_v3/` inside it.
-3. Run the notebooks in order: Part 0, Part 1, Part 2, Part 3, Part 4. Part 1 also reads the full loan file. Parts 0 and 3 download data from FRED, so they need internet access.
+3. Run the notebooks in order: Part 0, Part 1, Part 2, Part 3, Part 4. Part 1 also reads the full loan file. Part 0 downloads data from FRED, so it needs internet access.
 4. Each later part reads the saved files of the earlier parts. After a change in one part, rerun that part and every part after it.
 
 The main Python libraries are pandas, NumPy, statsmodels, scikit-learn, LightGBM, SciPy and Matplotlib. All estimation uses these libraries.
@@ -134,9 +135,10 @@ Each saved model has a contract file in JSON. The contract lists the model type,
 
 ## Limitations
 
-- **No recession in the loan data.** The loans cover 2010 to 2018. The effect of unemployment on default cannot be separated from the trend toward riskier vintages, so the stress response is understated.
+- **No recession in the loan data.** The loans cover 2010 to 2018. The effects of unemployment and inflation on default cannot be separated from time trends. The PD model's response to the scenarios has the wrong sign, so the stress losses are understated.
 - **LGD does not depend on the economy.** Recoveries usually fall in a recession. A long LGD history would be needed to model this.
-- **The macroeconomic model is estimated on 1985–2008.** Its links are not statistically significant, two impulse-response signs are wrong, and it forecasts poorly in zero-rate years.
+- **Simple macroeconomic links.** The Taylor rule uses textbook weights, and Okun's law and the term structure have no lags. The interest-rate forecasts are poor in the zero-rate years, when the Fed kept rates at zero for longer than the rule implies.
+- **Inputs outside the training range.** In +5, inflation falls below zero, outside the 2016–2018 range the PD model was trained on.
 - **Dependence is assumed, not estimated.** The copula family and the correlation have a large effect on tail losses.
 - **Simplified balance sheet.** The balance sheet is static, there are no management actions and no new lending, and EAD is the scheduled balance.
 - **Proxy default date.** The default month is estimated from the last payment date, because the snapshot does not record it.
@@ -146,4 +148,4 @@ Each saved model has a contract file in JSON. The contract lists the model type,
 ## Data sources
 
 - Lending Club accepted loans 2007–2018Q4 (snapshot of March 2019).
-- Federal Reserve Bank of St. Louis, FRED: unemployment (national and state), CPI and core CPI, the fed funds rate, Treasury yields, real and potential GDP, the natural rate of unemployment, oil prices (WTI) and the charge-off rate on consumer loans.
+- Federal Reserve Bank of St. Louis, FRED: unemployment (national and state), CPI, the fed funds rate, Treasury yields, real and potential GDP, the natural rate of unemployment and the charge-off rate on consumer loans.
