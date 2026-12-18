@@ -16,19 +16,19 @@ The stress test starts from the 46,087 active loans in the sample in March 2019.
 
 | | +0 | +2 | +5 |
 |---|---|---|---|
-| Expected 36-month loss (\$ millions) | 1,039 | 918 | 984 |
-| Loss rate (% of balance) | 11.0 | 9.7 | 10.4 |
-| Lowest capital ratio over 3 years | 10.3% | 11.4% | 10.8% |
-| 99.9% loss, Gaussian copula (\$ millions) | 2,256 | 2,075 | 2,182 |
+| Expected 36-month loss (\$ millions) | 1,042 | 924 | 990 |
+| Loss rate (% of balance) | 11.0 | 9.8 | 10.5 |
+| Lowest capital ratio over 3 years | 10.4% | 11.5% | 10.9% |
+| 99.9% loss, Gaussian copula (\$ millions) | 2,255 | 2,083 | 2,185 |
 
 The main findings are:
 
 - **The portfolio loses about 11% of its balance in three years even without a shock.** This is the normal loss level of unsecured consumer loans with this risk mix.
-- **The macroeconomic scenarios are realistic.** In +5, output falls about 5% below potential, GDP shrinks by 3% over a year, inflation turns negative and the policy rate stays at its floor for seven quarters. The macroeconomic model forecast the 2008–2009 crisis well out of sample.
-- **The credit model turns the recession into lower losses.** The +2 scenario lowers losses by \$120 million and the +5 scenario by \$54 million, and capital is higher under stress than without it.
+- **The macroeconomic scenarios are realistic.** In +5, real GDP falls 4.9% (about \$1 trillion) below the no-shock path and shrinks by 3% over a year, inflation falls to about −1% and the policy rate stays at its floor for seven quarters. The macroeconomic model forecast the 2008–2009 crisis well out of sample.
+- **The credit model turns the recession into lower losses.** The +2 scenario lowers losses by \$118 million and the +5 scenario by \$52 million, and capital is higher under stress than without it.
 - **This is a model limitation, not evidence of resilience.** The loan data cover 2010 to 2018. In that period defaults rose while unemployment fell and, in the later years, inflation rose. The PD model learned these trends. It links lower inflation and higher unemployment to *fewer* defaults, so a recession with falling inflation looks safer to it.
-- **Model choices matter much more than the scenario.** The choice of copula and correlation changes the 99.9% loss by \$1.1 to \$1.4 billion. The +5 scenario changes it by −\$74 million.
-- **The capital buffer is thin against model error.** No unemployment shock up to +20 pp brings capital below 8%. A 32% increase in default probabilities, or a 47% increase in asset correlation, does.
+- **Model choices matter much more than the scenario.** The choice of copula and correlation changes the 99.9% loss by \$1.1 to \$1.4 billion. The +5 scenario changes it by −\$70 million.
+- **The capital buffer is thin against model error.** No unemployment shock up to +20 pp brings capital below 8%. A 33% increase in default probabilities, or a 47% increase in asset correlation, does.
 - **The models perform well on what they were built for.** The PD model has a default AUC of 0.76 to 0.79 in every year, and the LGD model has a dollar bias of +0.3% on the test period. All 13 reproducibility checks in Part 4 pass.
 
 The main recommendation is to use the scenario results only with a management overlay on PD, to report the copula and correlation range with every result, and to redevelop the PD model when loan data that covers a recession is available.
@@ -82,7 +82,7 @@ Part 3 links the unemployment scenarios to losses and capital.
 
 - **Macroeconomic model.** A chain of four tested equations on quarterly data from 1985Q1 to 2019Q1, built and checked first in a separate notebook:
   1. Okun's law turns the unemployment gap into the output gap (OLS with Newey–West standard errors; the two gaps are cointegrated).
-  2. A VAR links inflation to changes in the unemployment gap (the Phillips curve). There is no long-run relation in levels.
+  2. A VAR in first differences links changes in inflation to changes in the unemployment rate (the Phillips curve). There is no long-run relation in levels.
   3. The Taylor (1993) rule sets the policy rate. It starts from the actual 2019Q1 rate and has a floor of 0.125%.
   4. A cointegrated term structure links the 3-year Treasury to the policy rate.
 
@@ -137,7 +137,7 @@ Each saved model has a contract file in JSON. The contract lists the model type,
 
 - **No recession in the loan data.** The loans cover 2010 to 2018. The effects of unemployment and inflation on default cannot be separated from time trends. The PD model's response to the scenarios has the wrong sign, so the stress losses are understated.
 - **LGD does not depend on the economy.** Recoveries usually fall in a recession. A long LGD history would be needed to model this.
-- **Simple macroeconomic links.** The Taylor rule uses textbook weights, and Okun's law and the term structure have no lags. The interest-rate forecasts are poor in the zero-rate years, when the Fed kept rates at zero for longer than the rule implies.
+- **Simple macroeconomic links.** The Taylor rule uses textbook weights, and Okun's law and the term structure have no lags. The interest-rate forecasts are poor in the zero-rate years, when the Fed kept rates at zero for longer than the rule implies. The inflation VAR has no oil price and, in changes, no pull back to average inflation, so its inflation forecasts miss large oil price moves.
 - **Inputs outside the training range.** In +5, inflation falls below zero, outside the 2016–2018 range the PD model was trained on.
 - **Dependence is assumed, not estimated.** The copula family and the correlation have a large effect on tail losses.
 - **Simplified balance sheet.** The balance sheet is static, there are no management actions and no new lending, and EAD is the scheduled balance.
