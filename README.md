@@ -16,10 +16,10 @@ The stress test starts from the 46,087 active loans in the sample in March 2019.
 
 | | +0 | +2 | +5 |
 |---|---|---|---|
-| Expected 36-month loss (\$ millions) | 1,042 | 924 | 990 |
+| Expected 36-month loss (\$ millions) | 1,045 | 927 | 993 |
 | Loss rate (% of balance) | 11.0 | 9.8 | 10.5 |
 | Lowest capital ratio over 3 years | 10.4% | 11.5% | 10.9% |
-| 99.9% loss, Gaussian copula (\$ millions) | 2,255 | 2,083 | 2,185 |
+| 99.9% loss, Gaussian copula (\$ millions) | 2,265 | 2,092 | 2,195 |
 
 The main findings are:
 
@@ -27,9 +27,9 @@ The main findings are:
 - **The macroeconomic scenarios are realistic.** In +5, real GDP falls 4.9% (about \$1 trillion) below the no-shock path and shrinks by 3% over a year, inflation falls to about −1% and the policy rate stays at its floor for seven quarters. The macroeconomic model forecast the 2008–2009 crisis well out of sample.
 - **The credit model turns the recession into lower losses.** The +2 scenario lowers losses by \$118 million and the +5 scenario by \$52 million, and capital is higher under stress than without it.
 - **This is a model limitation, not evidence of resilience.** The loan data cover 2010 to 2018. In that period defaults rose while unemployment fell and, in the later years, inflation rose. The PD model learned these trends. It links lower inflation and higher unemployment to *fewer* defaults, so a recession with falling inflation looks safer to it.
-- **Model choices matter much more than the scenario.** The choice of copula and correlation changes the 99.9% loss by \$1.1 to \$1.4 billion. The +5 scenario changes it by −\$70 million.
+- **Model choices matter much more than the scenario.** The choice of copula and correlation changes the 99.9% loss by \$1.1 to \$1.5 billion. The +5 scenario changes it by −\$70 million.
 - **The capital buffer is thin against model error.** No unemployment shock up to +20 pp brings capital below 8%. A 33% increase in default probabilities, or a 47% increase in asset correlation, does.
-- **The models perform well on what they were built for.** The PD model has a default AUC of 0.76 to 0.79 in every year, and the LGD model has a dollar bias of +0.3% on the test period. All 13 reproducibility checks in Part 4 pass.
+- **The models perform well on what they were built for.** The PD model has a default AUC of 0.76 to 0.79 in every year, and the LGD model has a dollar bias of +1.8% over the out-of-time years 2013 to 2017. All 13 reproducibility checks in Part 4 pass.
 
 The main recommendation is to use the scenario results only with a management overlay on PD, to report the copula and correlation range with every result, and to redevelop the PD model when loan data that covers a recession is available.
 
@@ -55,11 +55,13 @@ Part 1 builds the LGD model.
 
 - It measures realized LGD on 138,102 charged-off loans whose recovery period is complete (a 20-month workout). The average LGD is 91.2%, and 21.6% of defaults recover nothing.
 - LGD hardly changes with grade, but it changes over time and across states. The full-loss share rose from about 5% in 2012 to 28% in 2017. State differences are tested (Kruskal–Wallis test and a regression with grade and year) and reported as questions for future study.
-- LightGBM selects the input columns in rounds. Calendar dates and high-cardinality codes are removed, because they made the model learn periods and places instead of risk.
-- Three models are compared: grade averages, a two-stage logit (first full loss or not, then the partial loss) and a two-stage LightGBM. The comparison uses formal tests: Diebold–Mariano tests on squared and absolute errors, DeLong tests for AUC and a bootstrap for dollar bias.
-- The **two-stage logit** is the final model. LightGBM won on the validation year only because its training data included recoveries that were not yet known at the time. With only information available at the time, the logit had significantly lower errors in every year from 2014 to 2017.
-- Standard errors are clustered by state. Yearly rolling performance (RMSE, dollar bias, AUC, PSI) is reported for monitoring.
-- LGD does not depend on the economy in this project. Part 3 uses the same LGD model in all scenarios.
+- All definitions and hard-coded assumptions are listed in tables before Step 1.
+- The calendar month of issue has a statistically significant effect on LGD (Kruskal–Wallis and chi-square tests), but mean LGD only ranges from 91.0% to 91.5% across months.
+- Two two-stage models are compared (first full loss or not, then the partial loss). The baseline is a WoE logit: binned inputs selected by information value and correlation, a penalized logistic regression in stage 1 and a ridge GLM (statsmodels) in stage 2. The challenger is a LightGBM + CatBoost ensemble with seasonal terms.
+- Both models are fitted in rolling windows with test years 2013 to 2017. Each window uses 48 months of defaults whose 20-month workout had finished before the test year, so no model sees recoveries that were not yet known. A check without this gap gives higher AUC and lower PSI, which shows how much look-ahead flatters the results.
+- The challenger had to beat the baseline in a monthly Diebold–Mariano test at 5%. It did not (squared errors p = 0.064; on absolute errors the WoE logit is significantly better), so the **two-step WoE logit** is the final model. It is fitted on the latest 48 months of completed workouts, with state-clustered standard errors for inference.
+- The model is accurate for the portfolio (dollar bias +0.2% to +5.1% by year) but ranks single defaults weakly (stage 1 AUC 0.52 to 0.60). Seasonal terms did not enter the final model.
+- LGD does not depend on the economy in this project. The model uses only information known at loan issue, and Part 3 uses it in all scenarios.
 
 **Outputs:** `lgd_models/lgd_model.joblib`, `lgd_model_contract.json` and the audit tables `lgd_model_metrics.csv`, `lgd_model_tests.csv`, `lgd_rolling_performance.csv` and others.
 
@@ -118,7 +120,7 @@ Part 4 reviews the four models as a model risk function would, following SR 11-7
 3. Run the notebooks in order: Part 0, Part 1, Part 2, Part 3, Part 4. Part 1 also reads the full loan file. Part 0 downloads data from FRED, so it needs internet access.
 4. Each later part reads the saved files of the earlier parts. After a change in one part, rerun that part and every part after it.
 
-The main Python libraries are pandas, NumPy, statsmodels, scikit-learn, LightGBM, SciPy and Matplotlib. All estimation uses these libraries.
+The main Python libraries are pandas, NumPy, statsmodels, scikit-learn, LightGBM, CatBoost, SciPy and Matplotlib. All estimation uses these libraries. Parts 1, 3 and 4 install CatBoost with pip in their first step.
 
 ### Folder layout
 
@@ -136,7 +138,7 @@ Each saved model has a contract file in JSON. The contract lists the model type,
 ## Limitations
 
 - **No recession in the loan data.** The loans cover 2010 to 2018. The effects of unemployment and inflation on default cannot be separated from time trends. The PD model's response to the scenarios has the wrong sign, so the stress losses are understated.
-- **LGD does not depend on the economy.** Recoveries usually fall in a recession. A long LGD history would be needed to model this.
+- **LGD does not depend on the economy, and it ranks defaults weakly.** Recoveries usually fall in a recession, and a long LGD history would be needed to model this. The LGD model gets the portfolio average right but separates full losses from partial losses only a little better than chance.
 - **Simple macroeconomic links.** The Taylor rule uses textbook weights, and Okun's law and the term structure have no lags. The interest-rate forecasts are poor in the zero-rate years, when the Fed kept rates at zero for longer than the rule implies. The inflation VAR has no oil price and, in changes, no pull back to average inflation, so its inflation forecasts miss large oil price moves.
 - **Inputs outside the training range.** In +5, inflation falls below zero, outside the 2016–2018 range the PD model was trained on.
 - **Dependence is assumed, not estimated.** The copula family and the correlation have a large effect on tail losses.
